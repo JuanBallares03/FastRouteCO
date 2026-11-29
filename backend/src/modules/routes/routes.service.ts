@@ -15,7 +15,7 @@ import {
   totalPathDistance,
   totalPathDuration,
 } from '../../lib/optimization.js';
-import { getRoutingEngine } from '../../lib/routing.js';
+import { getRoutingEngine, toRouteGeometry } from '../../lib/routing.js';
 import { emitToCompany, emitToUser, DRIVER_ROUTE_UPDATED_EVENT } from '../../lib/realtime.js';
 import type { Coordinates } from '../../lib/geocoding.js';
 import {
@@ -1127,6 +1127,17 @@ export async function optimizeRoute(companyId: string, routeId: string) {
   const order = optimizeStopOrder(matrix.distances, stops.length);
   const totalDistanceM = Math.round(totalPathDistance(matrix.distances, order));
   const estimatedDurationS = Math.round(totalPathDuration(matrix.durations, order));
+
+  // RF06 / RF15: street path from the start point to the last stop, without the return leg.
+  const orderedStops = order.map((index) => stops[index]);
+  const legs = await getRoutingEngine().routeGeometry([
+    start,
+    ...orderedStops.map((stop) => ({ latitude: stop.latitude, longitude: stop.longitude })),
+  ]);
+  const routeGeometry = toRouteGeometry(
+    orderedStops.map((stop) => stop.id),
+    legs
+  );
   const processingTimeMs = Math.round(performance.now() - startedAt);
 
   const { optimization, billing } = await prisma.$transaction(async (tx) => {
@@ -1160,6 +1171,7 @@ export async function optimizeRoute(companyId: string, routeId: string) {
         estimatedDurationS,
         processingTimeMs,
         isSuccessful: true,
+        routeGeometry: routeGeometry as unknown as Prisma.InputJsonValue,
       },
     });
     const billingResult = await applyOptimizationBilling(tx, companyId, created.id);

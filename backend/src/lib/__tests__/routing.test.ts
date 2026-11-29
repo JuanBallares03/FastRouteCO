@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { approximatePath, boundingBoxAround } from '../routing.js';
+import {
+  approximateLegs,
+  approximatePath,
+  boundingBoxAround,
+  buildLegCoordinates,
+  toRouteGeometry,
+} from '../routing.js';
 import { haversineMeters } from '../geo.js';
 import { formatBusinessDate, parseBusinessDate, todayInBogota } from '../dates.js';
 
@@ -49,6 +55,54 @@ describe('Approximate route', () => {
     expect(path.geometry).toEqual([
       [from.longitude, from.latitude],
       [to.longitude, to.latitude],
+    ]);
+  });
+});
+
+describe('Route geometry', () => {
+  it('joins the real stop coordinates to the graph path and rounds to 6 decimals', () => {
+    const coordinates = buildLegCoordinates(
+      { latitude: 4.43891234, longitude: -75.23221234 },
+      [
+        [-75.2321, 4.439],
+        [-75.2321, 4.439],
+        [-75.2315, 4.4401],
+      ],
+      { latitude: 4.4401, longitude: -75.2315 }
+    );
+
+    expect(coordinates).toEqual([
+      [-75.232212, 4.438912],
+      [-75.2321, 4.439],
+      [-75.2315, 4.4401],
+    ]);
+  });
+
+  it('keeps both end points when the stops share the same position', () => {
+    expect(buildLegCoordinates(from, [], from)).toEqual([
+      [from.longitude, from.latitude],
+      [from.longitude, from.latitude],
+    ]);
+  });
+
+  it('builds approximate straight legs between consecutive points only', () => {
+    const third = { latitude: 4.45, longitude: -75.22 };
+    const legs = approximateLegs([from, to, third]);
+
+    expect(legs).toEqual([
+      { approximate: true, coordinates: [[from.longitude, from.latitude], [to.longitude, to.latitude]] },
+      { approximate: true, coordinates: [[to.longitude, to.latitude], [third.longitude, third.latitude]] },
+    ]);
+    expect(approximateLegs([from])).toEqual([]);
+  });
+
+  it('labels legs from the start point to the last stop without a return leg', () => {
+    const legs = approximateLegs([from, to, { latitude: 4.45, longitude: -75.22 }]);
+    const geometry = toRouteGeometry(['stop-1', 'stop-2'], legs);
+
+    expect(geometry.legs.map((leg) => [leg.fromStopId, leg.toStopId])).toEqual([
+      [null, 'stop-1'],
+      ['stop-1', 'stop-2'],
     ]);
   });
 });

@@ -444,6 +444,7 @@ model RouteOptimization {
   processingTimeMs    Int?     @map("processing_time_ms")
   isSuccessful        Boolean  @map("is_successful")
   usageChargeId       String?  @db.Uuid @map("usage_charge_id")
+  routeGeometry       Json?    @map("route_geometry")
   optimizationDate    DateTime @default(now()) @map("optimization_date") @db.Date
 
   route               Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
