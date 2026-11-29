@@ -50,6 +50,9 @@ Completed phase details moved from `docs/build-plan.md`. The plan keeps standing
 | 2026-11-13 | Fix | Orders with an address not found on the map are rejected with `ADDRESS_NOT_FOUND` and not stored without coordinates (HU-28 R01) | `260a280` |
 | 2026-11-13 | Backend | Re-geocode command for existing orders without coordinates (HU-28, RF15) | `9ec0dd0` |
 | 2026-11-24 | Mobile | Notification permission requested on route start, persistent notice when denied and clearer tracking notification text (RF13, RF24, RNF10) | `dedf94c`, `76f0844`, `93a90e2` |
+| 2026-11-28 | Backend | Route geometry per leg stored when optimizing, plus RNF01 measurement with geometry (RF06, RF15, RNF01, #29) | `0b19f33`, `227498e`, `d1d23e0` |
+| 2026-11-28 | Web | Optimized route line on the route detail map (RF06, RF08, RF15, #29) | `284037d` |
+| 2026-11-28 | Mobile | Pending part of the optimized route line on the driver map (RF06, RF09, RF15, #29) | `99e1fff` |
 
 
 ## Phase 1 — Access, companies and users
@@ -116,7 +119,7 @@ As built:
 - When the API is unreachable, start, finish, arrival, completion and location actions are stored in the on-device SQLite queue and retried every 15 seconds, when the app returns to the foreground and on demand. Evidence photos are kept locally and uploaded on synchronization.
 - The last route is cached in SQLite so the driver can still see it offline.
 - The driver route screen offers Lista and Mapa views while keeping the three bottom tabs. The map shows the numbered stops in optimized order and the driver's current location, using the style from `EXPO_PUBLIC_MAP_STYLE_URL` (OpenFreeMap only in development). When offline or when the map cannot load, the app shows the stop list with a Spanish notice (CU-32, RF09, RNF08, RNF10).
-- The map component already accepts route geometry and draws it when present. The backend does not return it yet: it must calculate the Dijkstra geometry over the Ibagué road network, pending the road-network import `[TO BE DEFINED]`.
+- The map component already accepts route geometry and draws it when present. The backend does not return it yet: it must calculate the Dijkstra geometry over the Ibagué road network, pending the road-network import `[TO BE DEFINED]`. Resolved on 2026-11-28; see "Route line on maps".
 
 ## Phase 5 — Real-time tracking, incidents and reassignment
 
@@ -331,3 +334,23 @@ As built:
 
 Pending:
 - The Nominatim import has not been rerun with the lower settings; run it with Neo4j stopped.
+
+## Route line on maps
+
+Added on 2026-11-28 (issue #29, RF06, RF08, RF09, RF15, RNF01, RNF08).
+
+Diagnosis:
+- `Neo4jRoutingEngine.shortestPath()` already returned a Dijkstra path, but nothing called it. The optimization used only the distance matrix, no table stored a geometry and no endpoint returned one. The mobile map accepted a geometry that the screen never passed; the web map had no line layer.
+
+As built:
+- Migration `20261129015618_add_route_geometry` adds `route_optimizations.route_geometry jsonb` (nullable), also in `docs/data-model/entity-relationship-model.sql`. Optimizations made before it have no geometry and draw no line until the route is optimized again (`0b19f33`).
+- `RoutingEngine.routeGeometry(points)` runs one nearest-node query and one Cypher query that calls `apoc.algo.dijkstra` for each consecutive pair. Each leg starts and ends at the real stop coordinates (the graph path joins the nearest intersections), with coordinates rounded to 6 decimals. Pairs without a path, or all pairs when Neo4j fails, fall back to straight lines flagged `approximate` (RNF08).
+- `optimizeRoute()` stores `{ legs: [{ fromStopId, toStopId, approximate, coordinates }] }` from the start point to the last stop, without a return leg (`fromStopId` is null for the first leg). The route endpoints return it in `optimizations[0].routeGeometry`. `processingTimeMs` now includes the geometry.
+- Measurement (`227498e`, `d1d23e0`, `docs/research/rnf01-measurement-2026-11-28.md`): for 10 stops the geometry takes 0.52 s median and 0.62 s max; the total is 5.58 s median and 5.81 s max, below RNF01. A 10-stop route of 38.8 km has 1,427 points, 31.1 KB of JSON and 8.3 KB gzipped. The geometry is therefore computed synchronously, with no background job.
+- Web (`284037d`): `web/src/lib/route-line.ts` builds the line; the route detail map (`RouteMap`) draws legs that end at completed stops in the outline color with lower opacity and pending legs in the primary color. Approximate legs are dashed in a separate layer, because `line-dasharray` is set per layer. The map bounds include the line, so the start point stays visible. The live map is unchanged.
+- Mobile (`99e1fff`): `buildDriverRouteLine` in `mobile/src/features/route/route-map.ts` hides the legs that end at completed stops, so the driver only sees what is left; approximate legs are dashed. The cached route keeps the geometry, so the line is still drawn offline.
+- Both clients draw a leg only while it still joins two consecutive stops of the current order, so a stop cancelled or reassigned after optimizing leaves a gap instead of a wrong line.
+
+Pending:
+- `[TO BE DEFINED]` Cold-start optimization time (to open as a separate issue). In the 2026-11-28 measurement, the first 10-stop optimization after Neo4j started took 10.6 s for the matrix and 0.8 s for the geometry, about 11.4 s in total, over RNF01. The matrix alone was over the limit, so this predates the route geometry and computing the geometry in the background would not solve it. Options include warming up Neo4j after start (a query that loads the road network into the page cache) or the matrix improvements listed in `docs/research/rnf01-measurement-2026-11-17.md`.
+- `web/tsconfig.json` has `"files": []` with project references, so `pnpm --filter web typecheck` (`tsc --noEmit`) checks no file; only `tsc -b` inside `pnpm --filter web build` does. Found in this branch, not changed.
