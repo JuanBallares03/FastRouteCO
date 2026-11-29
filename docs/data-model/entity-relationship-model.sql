@@ -817,31 +817,31 @@ ALTER TABLE "incident_messages" ADD FOREIGN KEY ("incident_id") REFERENCES "inci
 
 ALTER TABLE "incident_messages" ADD FOREIGN KEY ("sender_id") REFERENCES "users" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("company_id") REFERENCES "companies" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("company_id") REFERENCES "companies" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("route_id") REFERENCES "routes" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("route_id") REFERENCES "routes" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("stop_id") REFERENCES "route_stops" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("stop_id") REFERENCES "route_stops" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("target_route_id") REFERENCES "routes" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("target_route_id") REFERENCES "routes" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("previous_driver_id") REFERENCES "drivers" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("previous_driver_id") REFERENCES "drivers" ("user_id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("new_driver_id") REFERENCES "drivers" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("new_driver_id") REFERENCES "drivers" ("user_id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("reassigned_by") REFERENCES "users" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_reassignments" ADD FOREIGN KEY ("reassigned_by") REFERENCES "users" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("company_id") REFERENCES "companies" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("company_id") REFERENCES "companies" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("route_id") REFERENCES "routes" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("route_id") REFERENCES "routes" ("id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("stop_id") REFERENCES "route_stops" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("stop_id") REFERENCES "route_stops" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("driver_id") REFERENCES "drivers" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("driver_id") REFERENCES "drivers" ("user_id") ON DELETE RESTRICT DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("reviewed_by") REFERENCES "users" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejections" ADD FOREIGN KEY ("reviewed_by") REFERENCES "users" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "route_sync_rejection_photos" ADD FOREIGN KEY ("rejection_id") REFERENCES "route_sync_rejections" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "route_sync_rejection_photos" ADD FOREIGN KEY ("rejection_id") REFERENCES "route_sync_rejections" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "support_requests" ADD FOREIGN KEY ("company_id") REFERENCES "companies" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
