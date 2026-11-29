@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import neo4j from 'neo4j-driver';
 import { performance } from 'node:perf_hooks';
+import { gzipSync } from 'node:zlib';
 import { env } from '../env.js';
-import { Neo4jRoutingEngine } from '../lib/routing.js';
+import { Neo4jRoutingEngine, toRouteGeometry } from '../lib/routing.js';
 import {
   optimizeStopOrder,
   totalPathDistance,
@@ -96,7 +97,12 @@ function memoryMb() {
 interface Sample {
   matrixMs: number;
   optimizationMs: number;
+  geometryMs: number;
   totalMs: number;
+  geometryPoints: number;
+  geometryBytes: number;
+  geometryGzipBytes: number;
+  approximateLegs: number;
   distanceM: number;
   durationS: number;
   approximate: boolean;
@@ -132,6 +138,12 @@ async function main() {
     validSamples: number;
     matrixMedianMs: number | null;
     matrixMaxMs: number | null;
+    geometryMedianMs: number | null;
+    geometryMaxMs: number | null;
+    geometryPoints: number | null;
+    geometryKb: number | null;
+    geometryGzipKb: number | null;
+    approximateLegs: number | null;
     totalMedianMs: number | null;
     totalMaxMs: number | null;
     distanceM: number | null;
@@ -156,13 +168,28 @@ async function main() {
       const estimatedDurationS = Math.round(totalPathDuration(matrix.durations, order));
       const optimizationMs = performance.now() - optimizationStartedAt;
 
+      const geometryStartedAt = performance.now();
+      const orderedStops = order.map((index) => stops[index]);
+      const legs = await engine.routeGeometry([start, ...orderedStops]);
+      const geometry = toRouteGeometry(
+        orderedStops.map((_, index) => `stop-${index}`),
+        legs
+      );
+      const geometryMs = performance.now() - geometryStartedAt;
+      const geometryJson = JSON.stringify(geometry);
+
       const currentMemory = memoryMb();
       peakRss = Math.max(peakRss, currentMemory.rss);
 
       samples.push({
         matrixMs,
         optimizationMs,
-        totalMs: matrixMs + optimizationMs,
+        geometryMs,
+        totalMs: matrixMs + optimizationMs + geometryMs,
+        geometryPoints: legs.reduce((sum, leg) => sum + leg.coordinates.length, 0),
+        geometryBytes: Buffer.byteLength(geometryJson),
+        geometryGzipBytes: gzipSync(geometryJson).length,
+        approximateLegs: legs.filter((leg) => leg.approximate).length,
         distanceM: totalDistanceM,
         durationS: estimatedDurationS,
         approximate: matrix.approximate,
@@ -172,7 +199,9 @@ async function main() {
       console.log(
         `  ${stopCount} stops run ${run + 1}/${RUNS_PER_CASE}: matrix ${matrixMs.toFixed(
           1
-        )} ms, optimize ${optimizationMs.toFixed(1)} ms, approximate=${matrix.approximate}`
+        )} ms, optimize ${optimizationMs.toFixed(1)} ms, geometry ${geometryMs.toFixed(
+          1
+        )} ms, approximate=${matrix.approximate}`
       );
     }
 
@@ -180,6 +209,7 @@ async function main() {
     const valid = measured.filter((sample) => !sample.approximate);
     const matrixTimes = valid.map((sample) => sample.matrixMs);
     const totalTimes = valid.map((sample) => sample.totalMs);
+    const geometryTimes = valid.map((sample) => sample.geometryMs);
     const lastValid = valid[valid.length - 1];
 
     rows.push({
@@ -187,6 +217,12 @@ async function main() {
       validSamples: valid.length,
       matrixMedianMs: valid.length > 0 ? median(matrixTimes) : null,
       matrixMaxMs: valid.length > 0 ? Math.max(...matrixTimes) : null,
+      geometryMedianMs: valid.length > 0 ? median(geometryTimes) : null,
+      geometryMaxMs: valid.length > 0 ? Math.max(...geometryTimes) : null,
+      geometryPoints: lastValid?.geometryPoints ?? null,
+      geometryKb: lastValid ? lastValid.geometryBytes / 1024 : null,
+      geometryGzipKb: lastValid ? lastValid.geometryGzipBytes / 1024 : null,
+      approximateLegs: lastValid?.approximateLegs ?? null,
       totalMedianMs: valid.length > 0 ? median(totalTimes) : null,
       totalMaxMs: valid.length > 0 ? Math.max(...totalTimes) : null,
       distanceM: lastValid?.distanceM ?? null,
@@ -204,6 +240,12 @@ async function main() {
       valid: `${row.validSamples}/${RUNS_PER_CASE - 1}`,
       'matrix median (ms)': row.matrixMedianMs?.toFixed(1) ?? 'n/a',
       'matrix max (ms)': row.matrixMaxMs?.toFixed(1) ?? 'n/a',
+      'geometry median (ms)': row.geometryMedianMs?.toFixed(1) ?? 'n/a',
+      'geometry max (ms)': row.geometryMaxMs?.toFixed(1) ?? 'n/a',
+      'geometry points': row.geometryPoints ?? 'n/a',
+      'geometry (KB)': row.geometryKb?.toFixed(1) ?? 'n/a',
+      'geometry gzip (KB)': row.geometryGzipKb?.toFixed(1) ?? 'n/a',
+      'approximate legs': row.approximateLegs ?? 'n/a',
       'total median (ms)': row.totalMedianMs?.toFixed(1) ?? 'n/a',
       'total max (ms)': row.totalMaxMs?.toFixed(1) ?? 'n/a',
       'distance (km)': row.distanceM === null ? 'n/a' : (row.distanceM / 1000).toFixed(2),
