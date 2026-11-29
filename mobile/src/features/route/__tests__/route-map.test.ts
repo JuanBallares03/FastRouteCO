@@ -1,5 +1,6 @@
 import {
   boundsForStops,
+  buildDriverRouteLine,
   buildRouteLineGeoJSON,
   mapFallbackMessage,
   resolveMapStyleUrl,
@@ -76,6 +77,60 @@ describe('route map helpers', () => {
       [-75.25, 4.45],
       [-75.21, 4.41],
     ]);
+  });
+
+  describe('driver route line', () => {
+    const geometry = {
+      legs: [
+        { fromStopId: null, toStopId: 'stop-1', approximate: false, coordinates: [[-75.24, 4.44], [-75.23, 4.43]] },
+        { fromStopId: 'stop-1', toStopId: 'stop-2', approximate: false, coordinates: [[-75.23, 4.43], [-75.22, 4.42]] },
+        { fromStopId: 'stop-2', toStopId: 'stop-3', approximate: true, coordinates: [[-75.22, 4.42], [-75.21, 4.41]] },
+      ],
+    };
+    const stops = [makeStop(1, 4.43, -75.23), makeStop(2, 4.42, -75.22), makeStop(3, 4.41, -75.21)];
+
+    it('draws every leg from the start point to the last stop before any delivery', () => {
+      const line = buildDriverRouteLine(geometry, stops);
+
+      expect(line?.features.map((feature) => feature.geometry.coordinates[1])).toEqual([
+        [-75.23, 4.43],
+        [-75.22, 4.42],
+        [-75.21, 4.41],
+      ]);
+      expect(line?.features.map((feature) => feature.properties.approximate)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+    });
+
+    it('hides the legs that end at completed stops', () => {
+      const progressed = stops.map((stop) =>
+        stop.sequence === 1 ? { ...stop, status: 'completed' as const } : stop
+      );
+      const line = buildDriverRouteLine(geometry, progressed);
+
+      expect(line?.features).toHaveLength(2);
+      expect(line?.features[0].geometry.coordinates[0]).toEqual([-75.23, 4.43]);
+    });
+
+    it('does not draw legs that no longer join consecutive stops', () => {
+      const withoutSecond = [stops[0], { ...stops[2], sequence: 2 }];
+      const line = buildDriverRouteLine(geometry, withoutSecond);
+
+      expect(line?.features).toHaveLength(1);
+    });
+
+    it('draws nothing when the optimization has no geometry or everything is done', () => {
+      expect(buildDriverRouteLine(null, stops)).toBeNull();
+      expect(buildDriverRouteLine({ legs: 'x' }, stops)).toBeNull();
+      expect(
+        buildDriverRouteLine(
+          geometry,
+          stops.map((stop) => ({ ...stop, status: 'completed' as const }))
+        )
+      ).toBeNull();
+    });
   });
 
   it('does not draw a line without at least two valid points', () => {
