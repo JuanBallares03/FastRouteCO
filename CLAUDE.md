@@ -39,6 +39,15 @@ Redis, Neo4j), `web/` (React + Vite panel) and `mobile/` (Expo / React Native dr
   `docs/architecture.md` and `docs/manifest_schema.md` untouched (build plan rule 8).
 - **Dependencies**: stable versions only; ask before adding one outside the confirmed stack.
 - **Windows**: when a command differs between PowerShell and Git Bash, give both versions.
+- **Branch check**: Before every commit, run git branch --show-current and confirm it is
+  the task branch.
+- **Docs check**: Before finishing a task, check whether the change requires updating
+  README.md, docs/build-log.md, docs/build-plan.md, the data model (docs/data-model/*.sql
+  and *.png), the diagrams, the user stories, CLAUDE.md/AGENTS.md or the technical/user
+  manual. Update what lives in the repo, and end your final message with a list titled
+  "Update outside the repo" naming what Juan must update himself (Claude project files and
+  instructions, estado-del-proyecto.md, Spanish copy of the data model, diagram images,
+  manual). If nothing applies, say so.
 
 ## Commands
 | Task | Command |

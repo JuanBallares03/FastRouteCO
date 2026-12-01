@@ -662,7 +662,7 @@ COMMENT ON COLUMN "route_optimizations"."usage_charge_id" IS 'Pay-per-use only: 
 
 COMMENT ON COLUMN "route_optimizations"."route_geometry" IS 'RF06 / RF15: Dijkstra street path per leg, from the start point to the last stop (no return)';
 
-COMMENT ON TABLE "route_locations" IS 'RF13 / HU-36: complete GPS trail of each route in progress (one point every 30 s approx.). The live location every 5 s is stored in Redis';
+COMMENT ON TABLE "route_locations" IS 'RF13 / HU-36: complete GPS trail of each route in progress (one point every 30 s approx.). The latest point is the live driver location; Redis is not used for storage';
 
 COMMENT ON COLUMN "route_locations"."captured_at" IS 'Actual time the point was taken on the device';
 

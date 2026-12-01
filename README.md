@@ -297,21 +297,28 @@ each successful optimization is charged instead of consuming credits.
 
 ## Tech Stack
 
-- **Web panel:** React
-- **Mobile app:** React Native (Android and iOS)
-- **Backend:** Node.js + Express
-- **Main database:** PostgreSQL
-- **Real-time data:** Redis (live driver location and live chat)
-- **Routing engine:** Neo4j with the OpenStreetMap road network, 
-  shortest paths calculated with Dijkstra
-- **Map service:** OpenStreetMap
+- **Web panel:** React + Vite + MapLibre
+- **Mobile app:** React Native with Expo (development build) + MapLibre
+  (Android and iOS)
+- **Backend:** Node.js + Express + TypeScript + Prisma
+- **Main database:** PostgreSQL (business data, GPS history, live driver
+  location as the latest point in `route_locations`, and incident chat
+  messages in `incident_messages`)
+- **Redis:** Socket.IO adapter and rate limiting only
+- **Routing engine:** Neo4j + APOC with the OpenStreetMap road network of
+  Ibagué; shortest paths with Dijkstra and stop order with nearest
+  neighbor + 2-opt, max 10 stops per route
+- **Geocoding:** self-hosted Nominatim
+- **Map data:** OpenStreetMap
 - **Email service:** Resend
 - **Payment gateway:** Wompi (cards, PSE, Nequi)
 - **Evidence photo storage:** Cloudinary
+- **Offline mode (mobile):** expo-sqlite
+- **Hosting:** Azure (Ubuntu VM, Docker Compose, Caddy)
 
 **TypeScript version:** 6.0.x (TypeScript 7.x not yet supported by typescript-eslint; see [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940))
 
-**Pending:** local storage for the mobile app offline mode and stop-order optimization algorithm.
+**Pending:** production map tile provider [TO BE DEFINED]; whether live location moves to Redis [TO BE DEFINED].
 
 **Initial city:** Ibagué, Colombia.
 
