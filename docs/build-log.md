@@ -354,3 +354,16 @@ As built:
 Pending:
 - `[TO BE DEFINED]` Cold-start optimization time (to open as a separate issue). In the 2026-11-28 measurement, the first 10-stop optimization after Neo4j started took 10.6 s for the matrix and 0.8 s for the geometry, about 11.4 s in total, over RNF01. The matrix alone was over the limit, so this predates the route geometry and computing the geometry in the background would not solve it. Options include warming up Neo4j after start (a query that loads the road network into the page cache) or the matrix improvements listed in `docs/research/rnf01-measurement-2026-11-17.md`.
 - `web/tsconfig.json` has `"files": []` with project references, so `pnpm --filter web typecheck` (`tsc --noEmit`) checks no file; only `tsc -b` inside `pnpm --filter web build` does. Found in this branch, not changed.
+
+## README tech stack and agent rules
+
+Added on 2026-11-30 (issue #33).
+
+As built:
+- README "Tech Stack" now matches the code: React + Vite + MapLibre (web), Expo development build + MapLibre (mobile), Express + TypeScript + Prisma, Neo4j + APOC (Dijkstra; nearest neighbor + 2-opt; `MAX_ROUTE_STOPS = 10`), self-hosted Nominatim, Cloudinary, expo-sqlite and Azure (Ubuntu VM, Docker Compose, Caddy). The old "Pending" line was replaced by the map tile provider and the Redis live location decision, both `[TO BE DEFINED]` (`549e25a`).
+- Redis is described as the Socket.IO adapter and rate limiting store only. Live driver location is the latest point in `route_locations` and chat messages are in `incident_messages`, both in PostgreSQL. The same correction was made in `docs/build-plan.md`, `docs/audit-plan.md` and the `route_locations` comment in `docs/data-model/entity-relationship-model.sql` (`549e25a`). The Socket.IO Redis adapter note in "Phase 5 — Real-time tracking, incidents and reassignment" is left as written.
+- CLAUDE.md gets two rules: check the branch with `git branch --show-current` before every commit, and check which docs need updating before finishing a task, ending with an "Update outside the repo" list (`d7a1b7f`). There is no root AGENTS.md, so none was created; `mobile/AGENTS.md` is unchanged.
+
+Pending:
+- `expo-dev-client` is not in `mobile/package.json`, although the `dev` script runs `expo start --dev-client`. Not changed.
+- The `route_locations` note must also be corrected in dbdiagram.io, where the `.sql` is exported from.
