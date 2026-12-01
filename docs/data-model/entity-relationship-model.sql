@@ -323,6 +323,7 @@ CREATE TABLE "route_optimizations" (
   "processing_time_ms" int,
   "is_successful" boolean NOT NULL,
   "usage_charge_id" uuid,
+  "route_geometry" jsonb,
   "optimization_date" date NOT NULL DEFAULT (current_date)
 );
 
@@ -658,6 +659,8 @@ COMMENT ON COLUMN "route_optimizations"."processing_time_ms" IS 'RNF01: max. 10 
 COMMENT ON COLUMN "route_optimizations"."is_successful" IS 'A failed optimization does not consume credits and is not charged';
 
 COMMENT ON COLUMN "route_optimizations"."usage_charge_id" IS 'Pay-per-use only: charge that includes this optimization';
+
+COMMENT ON COLUMN "route_optimizations"."route_geometry" IS 'RF06 / RF15: Dijkstra street path per leg, from the start point to the last stop (no return)';
 
 COMMENT ON TABLE "route_locations" IS 'RF13 / HU-36: complete GPS trail of each route in progress (one point every 30 s approx.). The live location every 5 s is stored in Redis';
 

@@ -1,4 +1,4 @@
-import type { RouteStop } from './types';
+import type { RouteGeometryLeg, RouteStop } from './types';
 
 export type LngLat = [number, number];
 export type LngLatBounds = [number, number, number, number];
@@ -11,11 +11,16 @@ export interface RouteMapStop {
   label: string;
 }
 
+export interface RouteLineProperties {
+  /** Straight-line fallback (RNF08), drawn dashed. */
+  approximate: boolean;
+}
+
 export interface RouteLineFeatureCollection {
   type: 'FeatureCollection';
   features: {
     type: 'Feature';
-    properties: Record<string, never>;
+    properties: RouteLineProperties;
     geometry: {
       type: 'LineString';
       coordinates: LngLat[];
@@ -89,7 +94,10 @@ export function boundsForStops(stops: RouteMapStop[]): LngLatBounds | null {
   return [west, south, east, north];
 }
 
-export function buildRouteLineGeoJSON(geometry: LngLat[] | null | undefined): RouteLineFeatureCollection | null {
+export function buildRouteLineGeoJSON(
+  geometry: LngLat[] | null | undefined,
+  approximate = false
+): RouteLineFeatureCollection | null {
   const coordinates = (geometry ?? []).filter(
     (point) => isFiniteCoordinate(point[0]) && isFiniteCoordinate(point[1])
   );
@@ -101,7 +109,7 @@ export function buildRouteLineGeoJSON(geometry: LngLat[] | null | undefined): Ro
     features: [
       {
         type: 'Feature',
-        properties: {},
+        properties: { approximate },
         geometry: {
           type: 'LineString',
           coordinates,
@@ -109,6 +117,65 @@ export function buildRouteLineGeoJSON(geometry: LngLat[] | null | undefined): Ro
       },
     ],
   };
+}
+
+function isLngLat(value: unknown): value is LngLat {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    isFiniteCoordinate(value[0]) &&
+    isFiniteCoordinate(value[1])
+  );
+}
+
+/** Reads the stored geometry defensively; older optimizations have none. */
+export function parseRouteGeometryLegs(value: unknown): RouteGeometryLeg[] {
+  if (!value || typeof value !== 'object') return [];
+  const legs = (value as { legs?: unknown }).legs;
+  if (!Array.isArray(legs)) return [];
+
+  return legs.flatMap((leg): RouteGeometryLeg[] => {
+    if (!leg || typeof leg !== 'object') return [];
+    const candidate = leg as Partial<RouteGeometryLeg>;
+    if (typeof candidate.toStopId !== 'string') return [];
+    if (candidate.fromStopId !== null && typeof candidate.fromStopId !== 'string') return [];
+    if (!Array.isArray(candidate.coordinates)) return [];
+
+    return [
+      {
+        fromStopId: candidate.fromStopId,
+        toStopId: candidate.toStopId,
+        approximate: candidate.approximate === true,
+        coordinates: candidate.coordinates.filter(isLngLat),
+      },
+    ];
+  });
+}
+
+/**
+ * Builds the driver's route line (RF06, RF15): the street path from the start point to the last
+ * stop, without the return leg. Legs that end at a completed stop are hidden, so the driver only
+ * sees what is left. Legs that no longer join consecutive stops (a stop was cancelled or
+ * reassigned after optimizing) are not drawn.
+ */
+export function buildDriverRouteLine(
+  geometry: unknown,
+  stops: RouteStop[]
+): RouteLineFeatureCollection | null {
+  const ordered = [...stops].sort((left, right) => left.sequence - right.sequence);
+  const pendingLegs = new Set(
+    ordered.flatMap((stop, index) =>
+      stop.status === 'completed'
+        ? []
+        : [`${index === 0 ? 'start' : ordered[index - 1].id}>${stop.id}`]
+    )
+  );
+
+  const features = parseRouteGeometryLegs(geometry)
+    .filter((leg) => pendingLegs.has(`${leg.fromStopId ?? 'start'}>${leg.toStopId}`))
+    .flatMap((leg) => buildRouteLineGeoJSON(leg.coordinates, leg.approximate)?.features ?? []);
+
+  return features.length > 0 ? { type: 'FeatureCollection', features } : null;
 }
 
 export function mapFallbackMessage({

@@ -20,6 +20,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { hashPassword, createTokenPair } from '../../auth/auth.service.js';
 import {
   approximatePath,
+  approximateLegs,
   resetRoutingEngine,
   setRoutingEngine,
 } from '../../../lib/routing.js';
@@ -637,6 +638,8 @@ describe('Route optimization', () => {
         approximate: false,
       };
     },
+    routeGeometry: async (points: Array<{ latitude: number; longitude: number }>) =>
+      approximateLegs(points),
   };
 
   beforeEach(() => {
@@ -683,6 +686,19 @@ describe('Route optimization', () => {
     });
     expect(stored?.isSuccessful).toBe(true);
     expect(stored?.totalDistanceM).toBe(300);
+
+    // RF06 / RF15: one leg per stop, from the start point to the last stop, no return leg.
+    const stopIds = res.body.stops.map((stop: { id: string }) => stop.id);
+    const geometry = res.body.optimization.routeGeometry;
+    expect(geometry.legs.map((leg: { fromStopId: string | null }) => leg.fromStopId)).toEqual([
+      null,
+      stopIds[0],
+      stopIds[1],
+    ]);
+    expect(geometry.legs.map((leg: { toStopId: string }) => leg.toStopId)).toEqual(stopIds);
+    expect(geometry.legs[0].coordinates[0]).toEqual([-75.2332, 4.4389]);
+    expect(geometry.legs[2].coordinates.at(-1)).toEqual([-75.2302, 4.4389]);
+    expect(stored?.routeGeometry).toEqual(geometry);
     expect(emitToUserMock).toHaveBeenCalledWith(
       DRIVER_A_ID,
       DRIVER_ROUTE_UPDATED_EVENT,

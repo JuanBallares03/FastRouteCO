@@ -33,6 +33,7 @@ import {
   type RejectedActionItem,
 } from '@/features/route/rejected-actions';
 import {
+  buildDriverRouteLine,
   mapFallbackMessage,
   resolveMapStyleUrl,
   toMapStops,
@@ -142,6 +143,10 @@ export default function MyRouteScreen() {
   const { state: notificationPermission, refresh: refreshNotificationPermission } =
     useTrackingNotificationPermission();
   const mapStops = useMemo(() => toMapStops(route?.stops ?? []), [route?.stops]);
+  const routeLine = useMemo(
+    () => buildDriverRouteLine(route?.optimizations?.[0]?.routeGeometry, route?.stops ?? []),
+    [route?.optimizations, route?.stops]
+  );
   const mapUnavailable = failedRouteId !== null && failedRouteId === route?.id;
   const mapFallback =
     viewMode === 'map'
@@ -739,6 +744,7 @@ export default function MyRouteScreen() {
                   mapStyleUrl={MAP_STYLE_URL}
                   stops={mapStops}
                   driverLocation={driverLocation}
+                  routeLine={routeLine}
                   onUnavailable={() => setFailedRouteId(route.id)}
                 />
               </View>

@@ -50,6 +50,22 @@ export interface RouteStop {
   evidencePhotos: EvidencePhoto[];
 }
 
+export interface RouteGeometryLeg {
+  /** null for the first leg, which starts at the driver's start point. */
+  fromStopId: string | null;
+  toStopId: string;
+  approximate: boolean;
+  coordinates: [number, number][];
+}
+
+/** Latest optimization of the route (RF06, RF15). */
+export interface RouteOptimization {
+  totalDistanceM: number | null;
+  estimatedDurationS: number | null;
+  /** Street path per leg; null for optimizations made before it existed. */
+  routeGeometry?: unknown;
+}
+
 export interface DriverRoute {
   id: string;
   companyId: string;
@@ -61,6 +77,7 @@ export interface DriverRoute {
   startedAt: string | null;
   endedAt: string | null;
   stops: RouteStop[];
+  optimizations?: RouteOptimization[];
 }
 
 export interface EvidenceUpload {

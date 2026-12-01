@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal, Toast } from '@/components/ui/Modal';
 import { RouteMap, type RouteMapStop } from '@/components/map/RouteMap';
+import { buildRouteLineGeoJSON } from '@/lib/route-line';
 import { companyApi } from '@/features/company/api';
 import { incidentApi, type IncidentPayload } from '@/features/incidents/api';
 import {
@@ -82,6 +83,8 @@ interface RouteDetail {
     processingTimeMs: number | null;
     isSuccessful: boolean;
     optimizationDate: string;
+    /** RF06 / RF15: street path per leg; null for optimizations made before it existed. */
+    routeGeometry?: unknown;
   }>;
 }
 
@@ -482,6 +485,10 @@ export function RouteDetailPage() {
   );
 
   const optimization = route?.optimizations?.[0];
+  const routeLine = useMemo(
+    () => buildRouteLineGeoJSON(route?.optimizations?.[0]?.routeGeometry, route?.stops ?? []),
+    [route]
+  );
   const selectedIncident =
     incidents.find((incident) => incident.id === selectedIncidentId) ?? null;
   const driverOptions = useMemo(
@@ -681,7 +688,7 @@ export function RouteDetailPage() {
           <h2 className="font-headline-sm text-headline-sm text-on-surface">Mapa de paradas</h2>
         </CardHeader>
         <CardContent>
-          <RouteMap stops={mapStops} driverLocation={driverLocation} />
+          <RouteMap stops={mapStops} driverLocation={driverLocation} routeLine={routeLine} />
           {mapStops.some((stop) => stop.latitude === null) && (
             <p className="font-label-sm text-label-sm text-on-surface-variant mt-2">
               Algunas paradas no tienen coordenadas y no se muestran en el mapa.

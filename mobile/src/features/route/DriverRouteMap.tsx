@@ -11,8 +11,8 @@ import {
 import { colors, radius, typography } from '@/theme';
 import {
   boundsForStops,
-  buildRouteLineGeoJSON,
   type LngLat,
+  type RouteLineFeatureCollection,
   type RouteMapStop,
 } from './route-map';
 import type { Coordinates } from './types';
@@ -25,7 +25,8 @@ interface DriverRouteMapProps {
   mapStyleUrl: string;
   stops: RouteMapStop[];
   driverLocation: Coordinates | null;
-  geometry?: LngLat[] | null;
+  /** Pending part of the optimized street path; see `buildDriverRouteLine`. */
+  routeLine?: RouteLineFeatureCollection | null;
   onUnavailable: () => void;
 }
 
@@ -49,14 +50,13 @@ export function DriverRouteMap({
   mapStyleUrl,
   stops,
   driverLocation,
-  geometry = null,
+  routeLine = null,
   onUnavailable,
 }: DriverRouteMapProps) {
   const cameraRef = useRef<CameraRef>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const failureReported = useRef(false);
   const onUnavailableRef = useRef(onUnavailable);
-  const routeLine = buildRouteLineGeoJSON(geometry);
 
   useEffect(() => {
     onUnavailableRef.current = onUnavailable;
@@ -106,10 +106,25 @@ export function DriverRouteMap({
           <Layer
             id="driver-route-line-layer"
             type="line"
+            filter={['!', ['get', 'approximate']]}
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             paint={{
               'line-color': colors.primary,
               'line-width': 5,
               'line-opacity': 0.85,
+            }}
+          />
+          {/* RNF08: straight-line fallback legs are dashed so they do not look like streets. */}
+          <Layer
+            id="driver-route-line-approximate-layer"
+            type="line"
+            filter={['get', 'approximate']}
+            layout={{ 'line-join': 'round' }}
+            paint={{
+              'line-color': colors.primary,
+              'line-width': 4,
+              'line-opacity': 0.85,
+              'line-dasharray': [2, 2],
             }}
           />
         </GeoJSONSource>
