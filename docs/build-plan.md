@@ -46,7 +46,7 @@ FastRouteCO/
 | Web panel | React | README, Tech Stack |
 | Mobile app | React Native (Android and iOS) | README, RNF05 |
 | Backend | Node.js + Express | README, Tech Stack |
-| Main database | PostgreSQL (business data and GPS trail history) | README, RF13 |
+| Main database | PostgreSQL (business data, GPS trail history, live driver location as the latest point in route_locations, and incident chat messages) | README, RF13 |
 | Real-time data | Redis (Socket.IO adapter and rate limiting only) | README, RF08, RF25, RNF02 |
 | Routing engine | Neo4j with the OpenStreetMap road network, shortest paths with Dijkstra | README, RF06, RF15 |
 | Maps and geocoding | OpenStreetMap | README, RF15 |
