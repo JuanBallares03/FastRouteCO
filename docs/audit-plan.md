@@ -44,7 +44,7 @@ Do not invent requirements. If a finding depends on an undefined business rule, 
 
 ### 4.2 Architecture
 - Compare the code with the component diagram and the tech stack in the README. Report every deviation.
-- Live location and chat use Redis through the Socket.IO Redis adapter. The GPS history stays in PostgreSQL.
+- Live location and chat events are relayed through the Socket.IO Redis adapter; GPS history, live location and chat messages are stored in PostgreSQL.
 - The routing engine (Neo4j + Dijkstra + stop-order algorithm) is isolated from the business modules.
 - Geocoding sits behind the backend's own interface, so the provider can be changed.
 - RNF01: route optimization in 10 s or less, including the distance matrix. Measure it with realistic data.
