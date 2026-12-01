@@ -367,3 +367,14 @@ As built:
 Pending:
 - `expo-dev-client` is not in `mobile/package.json`, although the `dev` script runs `expo start --dev-client`. Not changed.
 - The `route_locations` note must also be corrected in dbdiagram.io, where the `.sql` is exported from.
+
+## Component diagram update
+
+Added on 2026-11-30 (issue #35).
+
+As built:
+- `docs/architecture/component-diagram.png` was redrawn in PlantUML to match the stack as built: Redis as the Socket.IO adapter and rate limiting only; PostgreSQL with business data, GPS history, live driver location and incident chat messages; expo-sqlite offline queue; Cloudinary for evidence photos; nearest neighbor + 2-opt stop order (max 10 stops) over Dijkstra in Neo4j + APOC; self-hosted Nominatim for geocoding, separate from map tiles; Azure hosting (Ubuntu VM, Docker Compose, Caddy). The traceability box keeps the same requirement IDs.
+- The PlantUML source is not committed, following the rule that diagram source files stay out of the repository.
+
+Pending:
+- Production map tile provider `[TO BE DEFINED]`.
